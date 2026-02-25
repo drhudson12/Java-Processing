@@ -1,0 +1,153 @@
+Radar_voyage
+
+import processing.serial.*;
+
+Serial myPort;
+float currentAngle = 0;
+float currentDistance = 0;
+
+
+int maxDistance = 100;  
+int radarRadius;
+ArrayList<Target> targets = new ArrayList<Target>();
+
+void setup() {
+  size(1200, 700); 
+  smooth(8); 
+  radarRadius = (width - 100) / 2;
+
+  
+  printArray(Serial.list()); 
+  
+  try {
+    
+    String portName = "COM5"; 
+    myPort = new Serial(this, portName, 115200); 
+    myPort.bufferUntil('\n'); 
+  } catch (Exception e) {
+    println("Port bağlantı hatası! Lütfen doğru COM portunu girdiğinizden emin olun.");
+  }
+}
+
+void draw() {
+  background(10, 20, 10); 
+
+  pushMatrix();
+  translate(width / 2, height - 50); 
+  
+  drawRadarGrid();
+  drawTargets();
+  drawSweepLine();
+  
+  popMatrix();
+  
+  drawHUD();
+}
+
+
+void serialEvent(Serial myPort) {
+  try {
+    String inString = myPort.readStringUntil('\n');
+    if (inString != null) {
+      inString = trim(inString); 
+      String[] data = split(inString, ','); 
+      
+      if (data.length == 2) {
+        currentAngle = float(data[0]);
+        currentDistance = float(data[1]);
+        
+        
+        if (currentDistance > 0 && currentDistance <= maxDistance) {
+          targets.add(new Target(currentAngle, currentDistance));
+        }
+      }
+    }
+  } catch (Exception e) {
+    println("Veri okuma hatası.");
+  }
+}
+
+
+void drawRadarGrid() {
+  stroke(0, 150, 0);
+  strokeWeight(2);
+  noFill();
+  
+  
+  for (int i = 1; i <= 4; i++) {
+    float r = map(i, 0, 4, 0, radarRadius * 2);
+    arc(0, 0, r, r, PI, TWO_PI);
+  }
+  
+  
+  for (int angle = 0; angle <= 180; angle += 30) {
+    float x = radarRadius * cos(radians(180 - angle));
+    float y = -radarRadius * sin(radians(180 - angle));
+    line(0, 0, x, y);
+  }
+}
+
+
+void drawSweepLine() {
+  stroke(0, 255, 0, 200); 
+  strokeWeight(6);
+  float x = radarRadius * cos(radians(180 - currentAngle));
+  float y = -radarRadius * sin(radians(180 - currentAngle));
+  line(0, 0, x, y);
+}
+
+
+void drawTargets() {
+  for (int i = targets.size() - 1; i >= 0; i--) {
+    Target t = targets.get(i);
+    t.display();
+    t.fade();
+    if (t.isDead()) {
+      targets.remove(i);
+    }
+  }
+}
+
+
+void drawHUD() {
+  fill(0, 255, 0);
+  textSize(24);
+  
+  
+  text("Aci: " + (int)currentAngle, 30, 40);
+  text("Menzil: " + (int)currentDistance + " cm", 30, 80);
+  text("Maks Menzil: " + maxDistance + " cm", 30, 120);
+}
+  
+
+
+
+
+class Target {
+  float angle, distance, alpha;
+  
+  Target(float a, float d) {
+    angle = a;
+    distance = d;
+    alpha = 255; 
+  }
+  
+  void fade() {
+    alpha -= 3; 
+  }
+  
+  boolean isDead() {
+    return alpha <= 0;
+  }
+  
+  void display() {
+    
+    float mapDist = map(distance, 0, maxDistance, 0, radarRadius);
+    float x = mapDist * cos(radians(180 - angle));
+    float y = -mapDist * sin(radians(180 - angle));
+    
+    noStroke();
+    fill(255, 0, 0, alpha); 
+    ellipse(x, y, 15, 15); 
+  }
+}
